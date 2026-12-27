@@ -1,0 +1,51 @@
+name: Build BLACK HOLE
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '*.zip'
+      - '.github/workflows/**'
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Extract project
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path . -Filter '*.zip' | Select-Object -First 1
+          if (-not $zip) {
+            throw "ZIP archive not found"
+          }
+          Expand-Archive -Path $zip.FullName -DestinationPath extracted -Force
+
+      - name: Build mod
+        shell: pwsh
+        run: |
+          $wrapper = Get-ChildItem -Path extracted -Filter 'gradlew.bat' -Recurse | Select-Object -First 1
+          if (-not $wrapper) {
+            throw "gradlew.bat not found in project"
+          }
+          Set-Location $wrapper.Directory.FullName
+          cmd /c "gradlew.bat build"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Gradle build failed"
+          }
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: BLACK-HOLE-JAR
+          path: extracted/**/build/libs/*.jar
+          if-no-files-found: error
